@@ -1,0 +1,27 @@
+{
+  "id": "777cfa9a-c279-405f-bf0b-b97dc15dd20c",
+  "name": "T-FPGA LED Web",
+  "description": "Control the two LEDs that the ESP32-S3 on a LILYGO T-FPGA can drive from the BOOT button, a web page or EspHub: the blue LED D3 on GPIO46 (PWM, with brightness) and the green LED D1 on the AXP2101 CHGLED pin (on or off). Click BOOT for the next effect (Breathe, Solid, Blink, Heartbeat, Candle, Off) and hold it for the next LED (Blue, Green, Both). The web page sets the effect, LED and brightness on the LAN at http://<device-ip>/ or from anywhere at https://<device-slug>.esphub.sh through the EspHub tunnel, signed in with the EspHub account that owns the board, and picks up button presses every 2 s. EspHub messages (devices_send) and the led console command do the same. Settings survive a restart. The red LED D2 is wired to the FPGA and needs an FPGA bitstream, so this app leaves it alone, along with the FPGA image and the PMU power rails. Wi-Fi uses the networks saved in EspHub.",
+  "boards": [
+    "lilygo/t-fpga"
+  ],
+  "tags": [
+    "interactive"
+  ],
+  "author_id": "esphub",
+  "images": [
+    {
+      "file": "images/cover.png",
+      "is_cover": true
+    },
+    {
+      "file": "images/button-sync.png"
+    },
+    {
+      "file": "images/leds.png"
+    },
+    {
+      "file": "images/esphub.png"
+    }
+  ]
+}

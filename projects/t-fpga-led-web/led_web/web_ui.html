@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>T-FPGA LED</title>
+<style>
+  :root { --blue: #2f7bff; --green: #35e07a; --level: 1; --accent: #2f7bff; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: #0b0d10; color: #e9eaee;
+         font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 440px; margin: 0 auto; padding: 22px 18px 28px; }
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: .2px; }
+  .sub { color: #8b8e98; font-size: 13px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+          background: #181a20; color: #9a9da7; font-size: 12px; white-space: nowrap; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #555; }
+  .online .dot { background: #4cd964; }
+  .stage { display: flex; justify-content: center; gap: 46px; padding: 30px 0 22px; margin-bottom: 14px;
+           border-radius: 22px; background: radial-gradient(circle at 50% 45%, #151922 0, #0e1015 72%); }
+  .lamp { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .orb { width: 92px; height: 92px; border-radius: 50%; background: var(--c); opacity: var(--level);
+         box-shadow: 0 0 40px 6px var(--c), inset 0 -10px 22px rgba(0,0,0,.25); }
+  #orb-blue { --c: var(--blue); }
+  #orb-green { --c: var(--green); }
+  .orb.idle { --c: #1d2027 !important; box-shadow: inset 0 0 0 2px #2a2e37; opacity: 1; animation: none !important; }
+  .lamp-name { font-size: 13px; color: #c9cbd2; }
+  .lamp-part { font-size: 11px; color: #70737d; margin-top: -10px; }
+  /* Blue LED D3 is dimmed by PWM. */
+  .orb.blue.breathe { animation: breathe 3s ease-in-out infinite; }
+  .orb.blue.blink, .orb.green.blink { animation: blink 1s steps(1) infinite; }
+  .orb.blue.heartbeat { animation: heartbeat 1.2s linear infinite; }
+  .orb.blue.candle { animation: candle 1.3s ease-in-out infinite; }
+  /* Green LED D1 is on or off: it shows while the effect is at least half bright. */
+  .orb.green.breathe { animation: g-breathe 3s steps(1) infinite; }
+  .orb.green.heartbeat { animation: g-heartbeat 1.2s steps(1) infinite; }
+  .orb.green.candle { animation: g-candle 1.3s steps(1) infinite; }
+  @keyframes breathe { 0%, 100% { filter: brightness(.12); } 50% { filter: brightness(1); } }
+  @keyframes blink { 50% { filter: brightness(.06); } }
+  @keyframes heartbeat { 0% { filter: brightness(.1); } 6% { filter: brightness(1); } 13% { filter: brightness(.1); }
+                         23% { filter: brightness(.1); } 31% { filter: brightness(.8); } 38%, 100% { filter: brightness(.1); } }
+  @keyframes candle { 0% { filter: brightness(1); } 23% { filter: brightness(.55); } 41% { filter: brightness(.92); }
+                      63% { filter: brightness(.45); } 80% { filter: brightness(.85); } 100% { filter: brightness(1); } }
+  @keyframes g-breathe { 0% { filter: brightness(.06); } 25% { filter: brightness(1); } 75% { filter: brightness(.06); } }
+  @keyframes g-heartbeat { 0% { filter: brightness(.06); } 2% { filter: brightness(1); } 11% { filter: brightness(.06); }
+                           27% { filter: brightness(1); } 35% { filter: brightness(.06); } }
+  @keyframes g-candle { 0% { filter: brightness(1); } 21% { filter: brightness(.06); } 27% { filter: brightness(1); }
+                        60% { filter: brightness(.06); } 64% { filter: brightness(1); } }
+  section { background: #14161b; border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+  h2 { margin: 0 0 10px; font-size: 12px; font-weight: 600; letter-spacing: .8px; text-transform: uppercase; color: #8b8e98; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  button.choice { padding: 12px 6px; border: 1px solid #242730; border-radius: 12px; background: #1a1c22;
+                  color: #d8dae0; font: inherit; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 7px; }
+  button.choice.active { border-color: var(--accent); background: #22252d; color: #fff; box-shadow: 0 0 0 1px var(--accent) inset; }
+  .swatch { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .hint { margin-top: 8px; color: #7d808a; font-size: 12px; min-height: 16px; }
+  .warn { color: #f5b74a; }
+  .row { display: flex; align-items: center; gap: 12px; }
+  input[type=range] { flex: 1; accent-color: var(--accent); }
+  .value { width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+  footer { margin-top: 16px; color: #6f727c; font-size: 12px; text-align: center; }
+  .toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); padding: 8px 14px; border-radius: 10px;
+           background: #3a1d1d; color: #ffb4b4; font-size: 13px; display: none; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>T-FPGA LED</h1>
+      <div class="sub" id="board">Loading...</div>
+    </div>
+    <span class="pill" id="hub"><span class="dot"></span><span id="hub-text">EspHub</span></span>
+  </header>
+
+  <div class="stage">
+    <div class="lamp"><div class="orb blue" id="orb-blue"></div><div class="lamp-name">Blue</div><div class="lamp-part">D3 · GPIO46</div></div>
+    <div class="lamp"><div class="orb green" id="orb-green"></div><div class="lamp-name">Green</div><div class="lamp-part">D1 · AXP2101</div></div>
+  </div>
+
+  <section>
+    <h2>Effect</h2>
+    <div class="grid" id="effects"></div>
+  </section>
+
+  <section>
+    <h2>LED</h2>
+    <div class="grid" id="leds"></div>
+    <div class="hint" id="led-hint"></div>
+  </section>
+
+  <section>
+    <h2>Brightness</h2>
+    <div class="row">
+      <input type="range" id="brightness" min="0" max="100" step="1">
+      <span class="value" id="brightness-value"></span>
+    </div>
+    <div class="hint">Dims the blue LED. The green LED is either on or off.</div>
+  </section>
+
+  <footer>BOOT button: click for the next effect, hold for the next LED.</footer>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const SWATCH = { blue: ["var(--blue)"], green: ["var(--green)"], both: ["var(--blue)", "var(--green)"] };
+let state = null;
+let dragging = false;
+
+function showError(text) {
+  const t = $("toast");
+  t.textContent = text;
+  t.style.display = "block";
+  clearTimeout(showError.timer);
+  showError.timer = setTimeout(() => (t.style.display = "none"), 3000);
+}
+
+function choice(label, onclick, dots = []) {
+  const b = document.createElement("button");
+  b.className = "choice";
+  for (const c of dots) {
+    const s = document.createElement("span");
+    s.className = "swatch";
+    s.style.background = c;
+    b.appendChild(s);
+  }
+  b.appendChild(document.createTextNode(label));
+  b.onclick = onclick;
+  return b;
+}
+
+function render(next) {
+  const first = !state;
+  state = next;
+  $("board").textContent = state.ip ? `${state.board} · ${state.ip}` : `${state.board} · offline`;
+  $("hub").classList.toggle("online", state.hub);
+  $("hub-text").textContent = state.hub ? "EspHub online" : "EspHub offline";
+
+  if (first) {
+    for (const e of state.effects) {
+      const b = choice(e.label, () => send({ effect: e.id }));
+      b.dataset.id = e.id;
+      $("effects").appendChild(b);
+    }
+    for (const l of state.leds) {
+      const b = choice(l.label, () => send({ led: l.id }), SWATCH[l.id] || []);
+      b.dataset.id = l.id;
+      b.title = l.part;
+      $("leds").appendChild(b);
+    }
+  }
+  for (const b of $("effects").children) b.classList.toggle("active", b.dataset.id === state.effect);
+  for (const b of $("leds").children) b.classList.toggle("active", b.dataset.id === state.led);
+
+  const led = state.leds.find((l) => l.id === state.led);
+  const hint = $("led-hint");
+  hint.classList.toggle("warn", !state.pmu);
+  hint.textContent = !state.pmu ? "The AXP2101 did not answer, so the green LED is unavailable."
+                                : led ? `${led.label}: ${led.part}` : "";
+  if (!dragging) $("brightness").value = state.brightness;
+  $("brightness-value").textContent = `${state.brightness}%`;
+
+  const dark = state.effect === "off" || state.brightness === 0;
+  const blueOn = !dark && (state.led === "blue" || state.led === "both");
+  const greenOn = !dark && state.pmu && (state.led === "green" || state.led === "both");
+  $("orb-blue").className = `orb blue ${blueOn ? state.effect : "idle"}`;
+  $("orb-green").className = `orb green ${greenOn ? state.effect : "idle"}`;
+  // Perceived level of the gamma-corrected PWM; the green LED has no dimming.
+  $("orb-blue").style.setProperty("--level", (0.25 + 0.75 * state.brightness / 100).toFixed(2));
+  document.documentElement.style.setProperty("--accent", state.led === "green" ? "#35e07a" : "#2f7bff");
+}
+
+async function send(patch) {
+  try {
+    const r = await fetch("api/state", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    const body = await r.json();
+    if (!r.ok) return showError(body.error || `HTTP ${r.status}`);
+    render(body);
+  } catch (e) {
+    showError("The T-FPGA did not answer");
+  }
+}
+
+async function load() {
+  try {
+    const r = await fetch("api/state", { cache: "no-store" });
+    if (r.ok) render(await r.json());
+  } catch (e) {
+    /* Try again on the next poll */
+  }
+}
+
+$("brightness").addEventListener("input", (e) => {
+  dragging = true;
+  $("brightness-value").textContent = `${e.target.value}%`;
+});
+$("brightness").addEventListener("change", (e) => {
+  dragging = false;
+  send({ brightness: Number(e.target.value) });
+});
+
+load();
+setInterval(() => { if (!document.hidden && !dragging) load(); }, 2000);
+</script>
+</body>
+</html>
