@@ -2,6 +2,14 @@
 
 EspHub projects and firmware examples for LILYGO T-FPGA.
 
+## On EspHub
+
+[EspHub](https://esphub.ai) gives coding agents such as Claude Code, Codex, and Cursor MCP tools to build, wirelessly OTA-flash, roll back, and remotely access ESP32 boards. The projects in this repository are published to the EspHub catalog and can be installed over the air.
+
+- **Board pages:** [LILYGO T-FPGA](https://esphub.ai/boards/lilygo/t-fpga)
+- **Project pages:** [T-FPGA LED Web](https://esphub.ai/projects/t-fpga-led-web)
+- **Browse:** [All LILYGO boards](https://esphub.ai/boards/lilygo) · [All ESP32 boards](https://esphub.ai/boards) · [All projects](https://esphub.ai/projects)
+
 ## Supported Boards
 
 | Board ID | Model | SoC | Flash | PSRAM |
